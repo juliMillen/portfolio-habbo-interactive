@@ -221,7 +221,7 @@ interface DebugFootprint {
             <div [class]="'h-full flex items-end ' + getSpriteAnimClass()">
               @if (!avatarFailed()) {
                 <img
-                  [src]="avatarSpriteUrl"
+                  [src]="animState() !== 'sit' ? avatarSpriteUrl : avatarTile().col > 2 ? '/assets/avatar-sit-back.png' : '/assets/avatar-sit.png'"
                   [alt]="profile().name"
                   draggable="false"
                   referrerpolicy="no-referrer"
@@ -236,6 +236,17 @@ interface DebugFootprint {
             </div>
           </div>
         </div>
+
+        @if(animState() === 'sit' && avatarTile().col > 2){
+          <img
+          src= "/assets/layers/furni-chair-front.png"
+          alt=""
+          [style.left.%]="deskAnchor.anchorXPct"
+          [style.top.%]="deskAnchor.anchorYPct"
+          [style.height.%]="29.5"
+          class="absolute -translate-x-1/2 -translate-y-full w-auto max-w-none pixel-art pointer-events-none z[152]"
+          />
+        }
 
         <!-- ===============================================================
              CAPA DEBUG: GRILLA ISOMÉTRICA 2:1 (64×32 px) Y BASES DE OBJETOS
@@ -433,6 +444,7 @@ export class HabboRoomComponent {
   readonly furniture = FURNITURE_LAYERS;
   readonly wallDecor = WALL_DECOR_LAYERS;
   readonly characterAccent = CHARACTER_ITEM.accentColor;
+  readonly deskAnchor = this.grid.getFootprintAnchor(0,4,4,4);
 
   readonly hoveredTip = signal<TooltipData | null>(null);
   readonly avatarHovered = signal(false);
@@ -508,8 +520,20 @@ export class HabboRoomComponent {
   }
 
   getAvatarZIndex(): number {
+    if(this.animState() === 'sit') return 151;
     const t = this.avatarTile();
-    return Math.round((t.col + 0.5 + t.row + 0.5) * 10);
+    const u = t.col - t.row;
+    let above = 20; // debe quedar por encima de estos muebles
+    let below = Infinity; // y por debajo de estos
+    for (const f of this.furniture) {
+      // Solo importan los muebles que pueden cruzarse con el avatar en pantalla
+      if (u + 1 <= f.col - f.row - f.sizeRow || u - 1 >= f.col + f.sizeCol - f.row) continue;
+      const z = Math.round((f.col + f.sizeCol + f.row + f.sizeRow) * 10);
+      const inFront = t.col >= f.col + f.sizeCol || t.row >= f.row + f.sizeRow;
+      if (inFront) above = Math.max(above, z);
+      else below = Math.min(below, z);
+    }
+    return Math.min(above + 1, below - 1);
   }
 
   getSpriteAnimClass(): string {
@@ -662,3 +686,4 @@ export class HabboRoomComponent {
     });
   }
 }
+

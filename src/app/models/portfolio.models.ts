@@ -6,7 +6,7 @@ export type RoomSectionId =
   | 'contact'
   | 'about';
 
-export type AvatarAnimState = 'idle' | 'walk' | 'wave' | 'jump';
+export type AvatarAnimState = 'idle' | 'walk' | 'wave' | 'jump' | 'sit';
 
 export interface Point {
   x: number; // porcentaje 0..100
@@ -48,6 +48,10 @@ export interface FurnitureLayerItem {
   speech: string;
   accentColor: string;
   showInDirectory?: boolean;
+
+  seatTile?:GridCoord;
+
+  seatFacingLeft?:boolean;
 }
 
 /**

@@ -68,6 +68,8 @@ export const FURNITURE_LAYERS: FurnitureLayerItem[] = [
     speech: '¡Mira mis proyectos en la computadora!',
     accentColor: '#e6a822',
     showInDirectory: true,
+    seatTile: {col:2.8, row: 4.6},
+    seatFacingLeft: false,
   },
   {
     id: 'bookcase',
@@ -127,6 +129,7 @@ export const FURNITURE_LAYERS: FurnitureLayerItem[] = [
     speech: '¡Modo chill en el sillón clásico de Habbo!',
     accentColor: '#56b569',
     showInDirectory: false,
+    seatTile: {col:0.2,row:11}, // mirando al resultado
   },
 ];
 
@@ -174,12 +177,12 @@ export const WALL_DECOR_LAYERS: WallDecorItem[] = [
     label: 'Logros y certificaciones',
     objectName: 'Insignia disquete',
     wall: 'right',
-    leftPct: 55.5,
-    topPct: 20.0,
+    leftPct: 70.5,
+    topPct: 28.7,
     widthPct: 5.5,
     heightPct: 8.5,
     artKind: 'floppy-cert',
-    walkToTile: { col: 3, row: 2 },
+    walkToTile: { col: 8, row: 1 },
     speech: '¡Colección de logros y certificados!',
     accentColor: '#f2b705',
     showInDirectory: false,

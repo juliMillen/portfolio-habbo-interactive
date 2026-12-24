@@ -45,6 +45,8 @@ interface PendingInteraction {
   speech: string;
   targetCol: number;
   targetRow: number;
+  seat?: GridCoord;
+  seatFacingLeft?: boolean;
 }
 
 interface DirectoryItem {
@@ -294,7 +296,12 @@ export class AppComponent implements OnInit, OnDestroy {
   private lastStepSound = 0;
   private speechTimeout: ReturnType<typeof setTimeout> | null = null;
   private gestureTimeout: ReturnType<typeof setTimeout> | null = null;
+  private path: GridCoord[] = [];
   private readonly walkSpeedTilesPerSec = 5.4;
+  //Propiedad nueva
+  private standTile: GridCoord | null = null;
+
+  private seatTimeout: ReturnType<typeof setTimeout> | null = null;
 
   ngOnInit(): void {
     this.speechTimeout = setTimeout(() => {
@@ -324,13 +331,13 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   onFloorClick(rawPoint: Point): void {
+    this.standUp(); //nueva linea
     const rawTile = this.pathfinding.pctToTile(rawPoint);
     const clamped = this.pathfinding.clampTileToFloor(rawTile);
     this.pendingInteraction = null;
     this.clickMarker.set({ col: clamped.col, row: clamped.row, id: Date.now() });
     this.sound.playClickTile();
-    this.targetTile = clamped;
-    this.startWalkLoop();
+    this.walkTo(clamped);
   }
 
   onFurnitureClick(furni: FurnitureLayerItem): void {
@@ -339,6 +346,8 @@ export class AppComponent implements OnInit, OnDestroy {
       speech: furni.speech,
       targetCol: furni.col + furni.sizeCol / 2,
       targetRow: furni.row + furni.sizeRow / 2,
+      seat: furni.seatTile,
+      seatFacingLeft: furni.seatFacingLeft,
     });
   }
 
@@ -356,6 +365,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   onAvatarClick(): void {
+    this.standUp();
     this.stopWalking();
     this.pendingInteraction = null;
     this.animState.set('wave');
@@ -372,6 +382,15 @@ export class AppComponent implements OnInit, OnDestroy {
     } else {
       this.onAvatarClick();
     }
+  }
+
+  //Metodo nuevo
+  private standUp(): void {
+    if(this.seatTimeout) clearTimeout(this.seatTimeout);
+    if (!this.standTile) return;
+    this.avatarTile.set(this.standTile);
+    this.standTile = null;
+    this.animState.set('idle');
   }
 
   navigateToSection(sectionId: RoomSectionId): void {
@@ -401,6 +420,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   triggerWave(): void {
     if (this.targetTile) return;
+    this.standUp(); //nueva linea
     this.animState.set('wave');
     this.showSpeech('¡Hola! Explora cada capa de la habitación.');
     if (this.gestureTimeout) clearTimeout(this.gestureTimeout);
@@ -409,6 +429,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
   triggerJump(): void {
     if (this.targetTile) return;
+    this.standUp(); //nueva linea
     this.animState.set('jump');
     this.showSpeech('¡Boing!', 1400);
     if (this.gestureTimeout) clearTimeout(this.gestureTimeout);
@@ -476,6 +497,7 @@ export class AppComponent implements OnInit, OnDestroy {
     if (dCol === 0 && dRow === 0) return;
 
     event.preventDefault();
+    this.standUp(); //nueva linea
     this.stopWalking();
     this.pendingInteraction = null;
     if (screenDx !== 0) this.facingLeft.set(screenDx < 0);
@@ -484,6 +506,7 @@ export class AppComponent implements OnInit, OnDestroy {
       col: this.avatarTile().col + dCol,
       row: this.avatarTile().row + dRow,
     });
+    if (this.pathfinding.isBlocked(clamped)) return;
     this.avatarTile.set(clamped);
     this.animState.set('walk');
 
@@ -497,6 +520,7 @@ export class AppComponent implements OnInit, OnDestroy {
   }
 
   private walkAndInteract(walkTo: GridCoord, interaction: PendingInteraction): void {
+    this.standUp(); //nueva linea
     const dist = this.pathfinding.distanceTiles(this.avatarTile(), walkTo);
     this.clickMarker.set({ col: walkTo.col, row: walkTo.row, id: Date.now() });
 
@@ -509,12 +533,35 @@ export class AppComponent implements OnInit, OnDestroy {
     }
 
     this.pendingInteraction = interaction;
-    this.targetTile = walkTo;
     this.sound.playClickTile();
+    this.walkTo(walkTo);
+  }
+
+  private walkTo(destination: GridCoord): void {
+    this.path = this.pathfinding.findPath(this.avatarTile(), destination);
+    this.targetTile = this.path.shift() ?? null;
+    const end = this.path.at(-1) ?? this.targetTile;
+    const marker = this.clickMarker();
+    if (end && marker) this.clickMarker.set({ ...marker, ...end });
     this.startWalkLoop();
   }
 
   private triggerInteraction(interaction: PendingInteraction): void {
+
+    if (interaction.seat) {
+      this.standTile = this.avatarTile();
+      this.avatarTile.set(interaction.seat);
+      this.facingLeft.set(interaction.seatFacingLeft ?? false);
+      this.animState.set('sit');
+      const section = interaction.sectionId;
+      if (!section) {
+        this.showSpeech(interaction.speech, 3200);
+        return;
+      }
+      this.seatTimeout = setTimeout(() => this.openSection(section, interaction.speech), 900);
+      return;
+    }
+
     if (!interaction.sectionId) {
       this.showSpeech(interaction.speech, 3200);
       this.animState.set('jump');
@@ -548,6 +595,7 @@ export class AppComponent implements OnInit, OnDestroy {
     }
     this.lastFrameTime = null;
     this.targetTile = null;
+    this.path = [];
   }
 
   private startWalkLoop(): void {
@@ -590,7 +638,7 @@ export class AppComponent implements OnInit, OnDestroy {
 
       if (dist <= step) {
         this.avatarTile.set({ col: target.col, row: target.row });
-        this.targetTile = null;
+        this.targetTile = this.path.shift() ?? null;
       } else {
         this.avatarTile.set({
           col: current.col + (dCol / dist) * step,
