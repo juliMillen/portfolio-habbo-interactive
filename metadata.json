@@ -1,0 +1,6 @@
+{
+  "name": "Habbo Portfolio Interactivo",
+  "description": "Portfolio web interactivo inspirado en Habbo Hotel donde un avatar recorre una sala isométrica y revela proyectos, habilidades y contacto al hacer clic en los objetos.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
